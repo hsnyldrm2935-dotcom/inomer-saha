@@ -1,0 +1,1440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>İnomer Enerji — Saha Malzeme Takip</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- SheetJS (XLSX/CSV) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        inomer: {
+                            red: '#FF1E1E',
+                            redHover: '#D91414',
+                            black: '#141414',
+                            surface: '#F6F7F9',
+                            border: '#ECEEF2',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        html, body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #F6F7F9;
+            color: #141414;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .fade-in { animation: fadeIn 0.18s ease-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- ÜST KURUMSAL BAŞLIK -->
+    <header class="bg-white sticky top-0 z-40 border-b-4 border-inomer-red shadow-sm">
+        <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="bg-white px-2.5 py-1 rounded-xl border border-inomer-border flex items-center shrink-0">
+                    <svg id="inomerSvgLogo" viewBox="0 0 368 106" class="h-8 sm:h-10 w-auto" role="img" aria-label="İnomer Enerji Logo">
+                        <rect x="6" y="8" width="14" height="62" fill="#FF1E1E" />
+                        <path d="M30 70 V8 H44 L76 54 V8 H90 V70 H76 L44 24 V70 Z" fill="#FF1E1E" />
+                        <path d="M132 6 C110 6 98 20 98 39 C98 58 110 72 132 72 C154 72 166 58 166 39 C166 20 154 6 132 6 Z M132 20 C144 20 151 28 151 39 C151 50 144 58 132 58 C120 58 113 50 113 39 C113 28 120 20 132 20 Z" fill="#FF1E1E" />
+                        <path d="M176 70 V8 H193 L214 42 L235 8 H252 V70 H237 V32 L214 66 L191 32 V70 Z" fill="#FF1E1E" />
+                        <path d="M263 70 V8 H311 V21 H278 V32 H305 V45 H278 V57 H312 V70 Z" fill="#FF1E1E" />
+                        <path d="M321 70 V8 H346 C358 8 365 15 365 26 C365 35 359 41 351 43 L367 70 H350 L336 45 H335 V70 Z M335 20 V33 H345 C349 33 352 30 352 26.5 C352 23 349 20 345 20 Z" fill="#FF1E1E" />
+                        <text x="186" y="100" text-anchor="middle" fill="#141414" font-family="Inter, sans-serif" font-size="22" font-weight="700" letter-spacing="8">ENERJİ</text>
+                    </svg>
+                    <img
+                        id="repoLogoImg"
+                        src="./logo.png"
+                        alt="İnomer Enerji"
+                        class="hidden h-8 sm:h-10 w-auto object-contain"
+                        onload="handleRepoLogoLoaded()"
+                        onerror="handleRepoLogoError()"
+                    />
+                </div>
+                <div class="hidden sm:block border-l border-inomer-border pl-3">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-inomer-black">Saha Malzeme Takip</div>
+                    <div class="text-[11px] text-gray-500 font-medium">Aliağa, İzmir • Fiş &amp; Stok Sistemi</div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    onclick="openSyncModal()"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-inomer-surface hover:bg-gray-200 text-inomer-black border border-inomer-border transition"
+                >
+                    <i class="fa-solid fa-cloud-arrow-up text-inomer-red"></i>
+                    <span>Sync Ayarı</span>
+                </button>
+                <span
+                    id="headerRoleBadge"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-inomer-black text-white"
+                >
+                    <i class="fa-solid fa-user text-gray-300"></i>
+                    <span>Saha Kullanıcısı</span>
+                </span>
+            </div>
+        </div>
+    </header>
+
+    <!-- ANA İÇERİK -->
+    <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4 space-y-5">
+
+        <!-- Durum Satırı -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 px-1">
+            <div class="flex items-center gap-2 font-medium">
+                <span id="syncDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <span id="syncStatusText">Yerel Depolama Aktif (Kalıcı)</span>
+            </div>
+            <div id="adminBanner" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-inomer-red border border-red-200">
+                <i class="fa-solid fa-shield-halved"></i>
+                <span>Yönetici Yetkisi Aktif: Buğra Yıldırım</span>
+            </div>
+        </div>
+
+        <!-- Özet Kartlar -->
+        <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-inomer-border shadow-sm">
+                <div class="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-gray-500">
+                    <span>Fiş Sayısı</span>
+                    <i class="fa-solid fa-receipt text-inomer-red hidden sm:inline"></i>
+                </div>
+                <div id="statReceipts" class="text-xl sm:text-3xl font-extrabold text-inomer-black mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-inomer-border shadow-sm">
+                <div class="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-gray-500">
+                    <span>Toplam Kalem</span>
+                    <i class="fa-solid fa-cubes text-inomer-red hidden sm:inline"></i>
+                </div>
+                <div id="statItems" class="text-xl sm:text-3xl font-extrabold text-inomer-red mt-1">0</div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-4 border border-inomer-border shadow-sm">
+                <div class="flex items-center justify-between text-[11px] sm:text-xs font-semibold text-gray-500">
+                    <span>Katalog Çeşidi</span>
+                    <i class="fa-solid fa-warehouse text-inomer-black hidden sm:inline"></i>
+                </div>
+                <div id="statCatalog" class="text-xl sm:text-3xl font-extrabold text-inomer-black mt-1">0</div>
+            </div>
+        </section>
+
+        <!-- YENİ FİŞ OLUŞTURMA -->
+        <section class="bg-white rounded-2xl border border-inomer-border shadow-sm overflow-hidden">
+            <div class="bg-inomer-black text-white px-4 py-3 flex items-center justify-between">
+                <h2 class="text-sm sm:text-base font-bold flex items-center gap-2">
+                    <i class="fa-solid fa-file-circle-plus text-inomer-red"></i>
+                    <span>Yeni Malzeme Çıkış Fişi</span>
+                </h2>
+                <button
+                    type="button"
+                    onclick="resetReceiptForm()"
+                    class="text-xs font-semibold text-gray-300 hover:text-white underline"
+                >
+                    Formu Sıfırla
+                </button>
+            </div>
+
+            <div class="p-4 space-y-4">
+                <!-- 1. Adım: Zorunlu Bilgiler -->
+                <div class="bg-inomer-surface border border-inomer-border rounded-xl p-3.5 sm:p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-inomer-black flex items-center gap-1.5">
+                            <i id="lockIcon" class="fa-solid fa-lock text-inomer-red"></i>
+                            <span>1. Adım: Zorunlu Bilgiler</span>
+                        </span>
+                        <span id="lockPill" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-inomer-red">
+                            Kilitli
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                        <div class="sm:col-span-3">
+                            <label for="inputDate" class="block text-xs font-bold text-gray-700 mb-1">Tarih *</label>
+                            <input
+                                type="date"
+                                id="inputDate"
+                                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-inomer-red focus:border-inomer-red outline-none"
+                            />
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label for="inputTime" class="block text-xs font-bold text-gray-700 mb-1">Saat *</label>
+                            <input
+                                type="time"
+                                id="inputTime"
+                                class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-inomer-red focus:border-inomer-red outline-none"
+                            />
+                        </div>
+                        <div class="sm:col-span-6">
+                            <label for="inputPerson" class="block text-xs font-bold text-gray-700 mb-1">Ad Soyad *</label>
+                            <input
+                                type="text"
+                                id="inputPerson"
+                                list="personSuggestions"
+                                placeholder="Ad Soyad yazın (Örn: Buğra Yıldırım)"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-inomer-red focus:border-inomer-red outline-none"
+                            />
+                            <datalist id="personSuggestions"></datalist>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="inputNote" class="block text-xs font-bold text-gray-700 mb-1">Saha / Proje / Not</label>
+                        <input
+                            type="text"
+                            id="inputNote"
+                            placeholder="Örn: Aliağa GES Saha, Pano Montajı..."
+                            class="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-sm focus:ring-2 focus:ring-inomer-red focus:border-inomer-red outline-none"
+                        />
+                    </div>
+
+                    <div id="lockWarning" class="flex items-center gap-2 text-xs font-semibold text-inomer-red bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                        <i class="fa-solid fa-circle-exclamation shrink-0"></i>
+                        <span>Malzeme seçmek ve fiş kaydetmek için Tarih, Saat ve Ad Soyad alanlarını doldurun.</span>
+                    </div>
+                </div>
+
+                <!-- 2. Adım: Malzeme Seçimi, Sepet ve Yönetici Stok Paneli -->
+                <div id="workspaceLock" class="space-y-4 opacity-50 pointer-events-none select-none transition-opacity duration-150">
+
+                    <!-- YÖNETİCİ PANELİ (SADECE Buğra Yıldırım) -->
+                    <div id="adminPanel" class="hidden space-y-3">
+                        <div class="bg-inomer-black text-white px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-inomer-red"></i>
+                                <span>Stok Yönetimi (Buğra Yıldırım)</span>
+                            </span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <button
+                                    type="button"
+                                    onclick="togglePanel('addMaterialBox')"
+                                    class="px-3 py-1.5 rounded-lg bg-inomer-red hover:bg-inomer-redHover text-white text-xs font-bold transition"
+                                >
+                                    <i class="fa-solid fa-plus mr-1"></i>Yeni Malzeme
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="togglePanel('importBox')"
+                                    class="px-3 py-1.5 rounded-lg bg-gray-700 hover:bg-gray-600 text-white text-xs font-bold transition"
+                                >
+                                    <i class="fa-solid fa-file-import mr-1"></i>JSON/CSV Yükle
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="exportCatalogJSON()"
+                                    class="px-2.5 py-1.5 rounded-lg bg-gray-800 hover:bg-gray-900 text-white text-xs font-bold border border-gray-600 transition"
+                                >
+                                    JSON İndir
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="exportCatalogCSV()"
+                                    class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition"
+                                >
+                                    CSV İndir
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Yeni Malzeme Ekleme -->
+                        <div id="addMaterialBox" class="hidden bg-inomer-surface border border-inomer-border rounded-xl p-3.5 space-y-2.5 fade-in">
+                            <div class="text-xs font-extrabold text-inomer-black uppercase">Kataloğa Yeni Malzeme Ekle</div>
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                <input type="text" id="newMatName" placeholder="Malzeme Adı *" class="sm:col-span-4 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-inomer-red" />
+                                <input type="text" id="newMatBrand" placeholder="Marka" class="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-inomer-red" />
+                                <input type="text" id="newMatSku" placeholder="SKU / Barkod" class="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-inomer-red" />
+                                <select id="newMatUnit" class="sm:col-span-2 px-2.5 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-inomer-red">
+                                    <option value="Adet">Adet</option>
+                                    <option value="Metre">Metre</option>
+                                    <option value="Set">Set</option>
+                                    <option value="Paket">Paket</option>
+                                    <option value="Kutu">Kutu</option>
+                                    <option value="Kg">Kg</option>
+                                </select>
+                                <input type="number" id="newMatStock" min="0" step="any" value="1" placeholder="Stok" class="sm:col-span-2 px-3 py-2 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm outline-none focus:ring-2 focus:ring-inomer-red" />
+                            </div>
+                            <div class="flex justify-end">
+                                <button
+                                    type="button"
+                                    onclick="addCatalogMaterial()"
+                                    class="px-4 py-2 rounded-lg bg-inomer-red hover:bg-inomer-redHover text-white text-xs font-bold transition"
+                                >
+                                    Kaydet
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- JSON / CSV / XLSX İçe Aktar -->
+                        <div id="importBox" class="hidden bg-inomer-surface border border-dashed border-gray-400 rounded-xl p-4 text-center space-y-2 fade-in">
+                            <p class="text-xs font-bold text-gray-800">Easytrade JSON, CSV veya XLSX dosyasını seçin</p>
+                            <input type="file" id="importFileInput" accept=".json,.csv,.xlsx,.xls" class="hidden" />
+                            <button
+                                type="button"
+                                onclick="document.getElementById('importFileInput').click()"
+                                class="px-4 py-2 rounded-lg bg-inomer-black hover:bg-gray-800 text-white text-xs font-bold transition"
+                            >
+                                <i class="fa-solid fa-cloud-arrow-up mr-1.5"></i>Dosya Seç
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Malzeme Arama ve Sepete Ekleme -->
+                    <div class="border border-inomer-border rounded-xl p-3.5 bg-inomer-surface space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-inomer-black">
+                                2. Adım: Listeye Malzeme Ekle
+                            </span>
+                            <span class="text-[11px] text-gray-500 font-medium">Ad, SKU veya Marka ile ara</span>
+                        </div>
+
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
+                            <input
+                                type="text"
+                                id="searchMaterialInput"
+                                autocomplete="off"
+                                placeholder="Malzeme ara (Örn: CT-5145, Lexron, NYM, Kablo)..."
+                                class="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-300 bg-white text-sm font-medium focus:ring-2 focus:ring-inomer-red focus:border-inomer-red outline-none"
+                            />
+                            <div id="searchDropdown" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-gray-300 rounded-xl shadow-2xl max-h-64 overflow-y-auto divide-y divide-gray-100 fade-in"></div>
+                        </div>
+
+                        <div class="grid grid-cols-12 gap-2.5">
+                            <div class="col-span-4 sm:col-span-3">
+                                <input
+                                    type="number"
+                                    id="qtyInput"
+                                    min="0.01"
+                                    step="any"
+                                    value="1"
+                                    aria-label="Miktar"
+                                    class="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-extrabold text-center focus:ring-2 focus:ring-inomer-red outline-none"
+                                />
+                            </div>
+                            <div class="col-span-4 sm:col-span-4">
+                                <select
+                                    id="unitInput"
+                                    aria-label="Birim"
+                                    class="w-full px-2.5 py-2.5 rounded-xl border border-gray-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-inomer-red outline-none"
+                                >
+                                    <option value="Adet">Adet</option>
+                                    <option value="Metre">Metre</option>
+                                    <option value="Set">Set</option>
+                                    <option value="Paket">Paket</option>
+                                    <option value="Kutu">Kutu</option>
+                                    <option value="Kg">Kg</option>
+                                </select>
+                            </div>
+                            <div class="col-span-4 sm:col-span-5">
+                                <button
+                                    type="button"
+                                    onclick="addItemToCart()"
+                                    class="w-full py-2.5 px-3 rounded-xl bg-inomer-black hover:bg-gray-800 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition"
+                                >
+                                    <i class="fa-solid fa-plus"></i>
+                                    <span>Listeye Ekle</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <input type="hidden" id="selectedBrand" value="" />
+                        <input type="hidden" id="selectedSku" value="" />
+                    </div>
+
+                    <!-- Geçici Fiş Sepeti -->
+                    <div class="border border-inomer-border rounded-xl overflow-hidden bg-white">
+                        <div class="bg-gray-100 px-3.5 py-2.5 flex items-center justify-between border-b border-inomer-border">
+                            <span class="text-xs font-extrabold uppercase tracking-wide text-inomer-black flex items-center gap-1.5">
+                                <i class="fa-solid fa-basket-shopping text-inomer-red"></i>
+                                <span>Fiş Sepeti (<span id="cartCount">0</span>)</span>
+                            </span>
+                            <button
+                                type="button"
+                                onclick="clearCart()"
+                                class="text-xs font-bold text-inomer-red hover:underline"
+                            >
+                                Sepeti Temizle
+                            </button>
+                        </div>
+                        <div id="cartItems" class="divide-y divide-gray-100 max-h-56 overflow-y-auto">
+                            <div class="p-4 text-center text-xs text-gray-400">Henüz sepete malzeme eklenmedi.</div>
+                        </div>
+                    </div>
+
+                    <!-- Kaydet & WhatsApp'ta Paylaş -->
+                    <div>
+                        <button
+                            type="button"
+                            id="saveShareBtn"
+                            onclick="saveAndShareReceipt()"
+                            disabled
+                            class="w-full py-4 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 disabled:text-gray-500 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-md flex items-center justify-center gap-2.5 transition"
+                        >
+                            <i class="fa-brands fa-whatsapp text-2xl"></i>
+                            <span>Kaydet &amp; WhatsApp'ta Paylaş</span>
+                        </button>
+                    </div>
+
+                    <!-- Katalog Listesi -->
+                    <div class="border border-inomer-border rounded-xl overflow-hidden bg-white">
+                        <div class="bg-inomer-black text-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold flex items-center gap-1.5">
+                                <i class="fa-solid fa-boxes-stacked text-inomer-red"></i>
+                                <span>Malzeme Kataloğu (<span id="catalogCount">0</span>)</span>
+                            </span>
+                            <input
+                                type="text"
+                                id="catalogFilterInput"
+                                placeholder="Katalogda filtrele..."
+                                class="px-2.5 py-1 rounded-lg bg-gray-800 text-white placeholder-gray-400 text-xs outline-none focus:ring-2 focus:ring-inomer-red w-full sm:w-52"
+                            />
+                        </div>
+                        <div id="catalogRows" class="divide-y divide-gray-100 max-h-72 overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- GÜN GÜN SEKMELER & FİŞ GEÇMİŞİ -->
+        <section class="bg-white rounded-2xl border border-inomer-border shadow-sm overflow-hidden">
+            <div class="p-3.5 sm:p-4 bg-inomer-surface border-b border-inomer-border space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm sm:text-base font-extrabold text-inomer-black flex items-center gap-2">
+                        <i class="fa-regular fa-calendar-days text-inomer-red"></i>
+                        <span>Gün Gün Fiş Geçmişi</span>
+                    </h3>
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <div class="relative flex-1 sm:w-56">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                            <input
+                                type="text"
+                                id="historyFilterInput"
+                                placeholder="Kişi, malzeme, not ara..."
+                                class="w-full pl-8 pr-3 py-2 rounded-lg border border-gray-300 bg-white text-xs outline-none focus:ring-2 focus:ring-inomer-red"
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            onclick="exportReceiptsCSV()"
+                            class="px-3 py-2 rounded-lg bg-inomer-black hover:bg-gray-800 text-white text-xs font-bold shrink-0 transition"
+                        >
+                            <i class="fa-solid fa-file-csv mr-1"></i>CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div id="dayTabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+            </div>
+
+            <div id="receiptHistory" class="divide-y divide-gray-100 max-h-[560px] overflow-y-auto"></div>
+        </section>
+    </main>
+
+    <!-- SYNC AYARLARI MODALI -->
+    <div id="syncModal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl fade-in">
+            <div class="bg-inomer-black text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-cloud-arrow-up text-inomer-red text-lg"></i>
+                    <div>
+                        <h3 class="text-sm font-extrabold">Sync Ayarları</h3>
+                        <p class="text-[11px] text-gray-300">İsteğe bağlı webhook &amp; Firestore yolu</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeSyncModal()" class="text-gray-300 hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-4 space-y-3">
+                <div>
+                    <label for="syncEndpointInput" class="block text-xs font-bold text-gray-700 mb-1">Webhook / REST Endpoint URL</label>
+                    <input
+                        type="url"
+                        id="syncEndpointInput"
+                        placeholder="https://example.com/api/inomer-sync"
+                        class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs outline-none focus:ring-2 focus:ring-inomer-red"
+                    />
+                </div>
+                <div>
+                    <label for="syncFirestoreInput" class="block text-xs font-bold text-gray-700 mb-1">Firestore Koleksiyon Yolu</label>
+                    <input
+                        type="text"
+                        id="syncFirestoreInput"
+                        placeholder="inomer_enerji/saha_fisleri"
+                        class="w-full px-3 py-2 rounded-xl border border-gray-300 text-xs outline-none focus:ring-2 focus:ring-inomer-red"
+                    />
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeSyncModal()" class="px-3.5 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">Kapat</button>
+                    <button type="button" onclick="saveSyncConfig()" class="px-4 py-2 rounded-xl bg-inomer-red hover:bg-inomer-redHover text-white text-xs font-bold">Kaydet</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FİŞ ONAY & WHATSAPP MODALI -->
+    <div id="receiptModal" class="fixed inset-0 bg-black/70 z-50 hidden items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl fade-in">
+            <div class="bg-emerald-600 text-white px-5 py-4 flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-full flex items-center justify-center shrink-0">
+                    <i class="fa-brands fa-whatsapp text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-extrabold leading-tight">Fiş Kaydedildi</h3>
+                    <p class="text-xs text-emerald-100">WhatsApp paylaşım penceresi hazırlandı.</p>
+                </div>
+            </div>
+            <div class="p-4 space-y-3">
+                <div class="bg-inomer-surface border border-inomer-border rounded-xl p-3">
+                    <pre id="receiptPreviewText" class="text-xs text-gray-800 whitespace-pre-wrap font-mono max-h-48 overflow-y-auto"></pre>
+                </div>
+                <button
+                    type="button"
+                    onclick="reopenWhatsAppModal()"
+                    class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 transition"
+                >
+                    <i class="fa-brands fa-whatsapp text-lg"></i>
+                    <span>WhatsApp'ta Tekrar Aç</span>
+                </button>
+                <div class="grid grid-cols-2 gap-2">
+                    <button
+                        type="button"
+                        onclick="copyReceiptText()"
+                        class="py-2.5 px-3 rounded-xl bg-inomer-black hover:bg-gray-800 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition"
+                    >
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Metni Kopyala</span>
+                    </button>
+                    <button
+                        type="button"
+                        onclick="startNewReceiptFromModal()"
+                        class="py-2.5 px-3 rounded-xl bg-inomer-red hover:bg-inomer-redHover text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition"
+                    >
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Yeni Fiş</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toastBox" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-xl text-white text-xs sm:text-sm font-bold items-center gap-2">
+        <i id="toastIcon" class="fa-solid fa-circle-check"></i>
+        <span id="toastMessage"></span>
+    </div>
+
+    <script>
+        const STORAGE_KEYS = {
+            CATALOG: 'inomer_catalog_v3',
+            RECEIPTS: 'inomer_receipts_v3',
+            SYNC: 'inomer_sync_v3'
+        };
+
+        const SEED_CATALOG = [
+            { id: 'seed-1', name: 'CT-5145 6W 6400K Beyaz Slim LED Panel', brand: 'CATA', sku: 'CT-5145', unit: 'Adet', stock: 10 },
+            { id: 'seed-2', name: 'Siyah İzolasyon Bandı', brand: 'Muhtelif', sku: '6539751813724', unit: 'Adet', stock: 50 },
+            { id: 'seed-3', name: 'Yeşil İzolasyon Bandı', brand: 'Muhtelif', sku: '1927283148970', unit: 'Adet', stock: 10 },
+            { id: 'seed-4', name: 'Sarı İzolasyon Bandı', brand: 'Muhtelif', sku: '9505609645251', unit: 'Adet', stock: 20 },
+            { id: 'seed-5', name: 'Beyaz İzolasyon Bandı', brand: 'MUTLUSAN', sku: '8699430527717', unit: 'Adet', stock: 50 },
+            { id: 'seed-6', name: 'BOR 15A-1000V DC Cam Sigorta', brand: 'Muhtelif', sku: 'IN-0000-120', unit: 'Adet', stock: 17 },
+            { id: 'seed-7', name: 'BOR 30A-1100V DC Sigorta Kartuşu', brand: 'Muhtelif', sku: 'IN-0000-119', unit: 'Adet', stock: 22 },
+            { id: 'seed-8', name: '200 MM Ağır Hizmet Kablo Tavası (20lik)', brand: 'ELİTRAY', sku: 'IN-0000-118', unit: 'Adet', stock: 0 },
+            { id: 'seed-9', name: '100 MM Normal Tip Kablo Tavası (10luk)', brand: 'ELİTRAY', sku: 'IN-0000-117', unit: 'Metre', stock: 0 },
+            { id: 'seed-10', name: 'T3650E-34,5/0,4 KV 50KVA Hermatik Trafo', brand: 'ASTOR', sku: 'IN-0000-109', unit: 'Adet', stock: 1 },
+            { id: 'seed-11', name: 'DAXLER 585W Güneş Paneli', brand: 'DAXLER', sku: 'IN-0000-109B', unit: 'Adet', stock: 2 },
+            { id: 'seed-12', name: '610W Güneş Paneli Motech', brand: 'MOTECH', sku: 'IN-0000-108', unit: 'Adet', stock: 6 },
+            { id: 'seed-13', name: 'LEXRON 655W Güneş Paneli', brand: 'LEXRON', sku: 'IN-0000-047', unit: 'Adet', stock: 63 },
+            { id: 'seed-14', name: '1x1,5 NYA Siyah Kablo', brand: 'SEVAL', sku: '000003024718', unit: 'Metre', stock: 800 },
+            { id: 'seed-15', name: '3x2,5 NYM Beyaz Kablo', brand: 'SEVAL', sku: '7135948960092', unit: 'Metre', stock: 100 },
+            { id: 'seed-16', name: '2x0,75 TTR Kordon Kablo', brand: 'SEVAL', sku: 'H05VV-F', unit: 'Metre', stock: 146 },
+            { id: 'seed-17', name: '4x10 NYY Siyah Kablo', brand: 'SEVAL', sku: '0195042030130', unit: 'Metre', stock: 97 },
+            { id: 'seed-18', name: 'XS4 4,5KA 1P C16 Otomatik Sigorta', brand: 'LEGRAND', sku: '4 333 29', unit: 'Adet', stock: 4 },
+            { id: 'seed-19', name: 'Karre/Meridian Topraklı Priz', brand: 'VIKO', sku: '90967008', unit: 'Adet', stock: 109 },
+            { id: 'seed-20', name: '100x60 Kablo Kanalı', brand: 'MUTLUSAN', sku: '001 002 100060', unit: 'Metre', stock: 24 },
+            { id: 'seed-21', name: 'ZMR-290 30W 60CM Kristal Bant Armatür', brand: 'ZMR', sku: 'ZMR-290', unit: 'Adet', stock: 30 }
+        ];
+
+        let catalog = [];
+        let receipts = [];
+        let cart = [];
+        let activeDayTab = getTodayISO();
+        let activeWhatsAppText = '';
+        let toastTimer = null;
+
+        function handleRepoLogoLoaded() {
+            const img = document.getElementById('repoLogoImg');
+            const svg = document.getElementById('inomerSvgLogo');
+            if (img && img.naturalWidth > 0) {
+                img.classList.remove('hidden');
+                if (svg) svg.classList.add('hidden');
+            }
+        }
+
+        function handleRepoLogoError() {
+            const img = document.getElementById('repoLogoImg');
+            const svg = document.getElementById('inomerSvgLogo');
+            if (img) img.remove();
+            if (svg) svg.classList.remove('hidden');
+        }
+
+        function getTodayISO() {
+            const now = new Date();
+            return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+        }
+
+        function getYesterdayISO() {
+            const d = new Date();
+            d.setDate(d.getDate() - 1);
+            return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+        }
+
+        function getNowHHMM() {
+            return new Date().toTimeString().slice(0, 5);
+        }
+
+        function formatDateTR(iso) {
+            if (!iso) return '';
+            const parts = iso.split('-');
+            if (parts.length !== 3) return iso;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        function formatTabLabel(tab) {
+            if (tab === 'ALL') return 'Tüm Günler';
+            if (tab === getTodayISO()) return 'Bugün';
+            if (tab === getYesterdayISO()) return 'Dün';
+            const parts = tab.split('-');
+            if (parts.length !== 3) return tab;
+            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+            return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+        }
+
+        function normalizeTurkish(text) {
+            return String(text || '')
+                .toLocaleLowerCase('tr-TR')
+                .replace(/ğ/g, 'g')
+                .replace(/ü/g, 'u')
+                .replace(/ş/g, 's')
+                .replace(/ı/g, 'i')
+                .replace(/i̇/g, 'i')
+                .replace(/ö/g, 'o')
+                .replace(/ç/g, 'c')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function isAdminUser(fullName) {
+            return normalizeTurkish(fullName) === 'bugra yildirim';
+        }
+
+        function escapeHTML(value) {
+            const div = document.createElement('div');
+            div.textContent = value == null ? '' : String(value);
+            return div.innerHTML;
+        }
+
+        function showToast(message, type) {
+            const box = document.getElementById('toastBox');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastMessage');
+            text.textContent = message;
+            box.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-xl text-white text-xs sm:text-sm font-bold flex items-center gap-2 fade-in ' + (
+                type === 'error' ? 'bg-inomer-red' : type === 'info' ? 'bg-inomer-black' : 'bg-emerald-600'
+            );
+            icon.className = type === 'error'
+                ? 'fa-solid fa-circle-xmark'
+                : type === 'info'
+                    ? 'fa-solid fa-circle-info'
+                    : 'fa-solid fa-circle-check';
+            box.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => box.classList.add('hidden'), 2800);
+        }
+
+        function loadPersistedData() {
+            try {
+                const rawCatalog = localStorage.getItem(STORAGE_KEYS.CATALOG);
+                if (rawCatalog) {
+                    const parsed = JSON.parse(rawCatalog);
+                    catalog = Array.isArray(parsed) ? parsed : [...SEED_CATALOG];
+                } else {
+                    catalog = [...SEED_CATALOG];
+                    saveCatalog();
+                }
+            } catch (err) {
+                catalog = [...SEED_CATALOG];
+            }
+
+            try {
+                const rawReceipts = localStorage.getItem(STORAGE_KEYS.RECEIPTS);
+                if (rawReceipts) {
+                    const parsed = JSON.parse(rawReceipts);
+                    receipts = Array.isArray(parsed) ? parsed : [];
+                } else {
+                    receipts = [
+                        {
+                            id: 'sample-rec-1',
+                            receiptNo: 'INM-202601',
+                            date: getTodayISO(),
+                            time: '09:15',
+                            person: 'Mehmet Demir',
+                            note: 'Aliağa GES — DC Bağlantı',
+                            whatsappShared: true,
+                            items: [
+                                { name: 'BOR 15A-1000V DC Cam Sigorta', brand: 'Muhtelif', sku: 'IN-0000-120', qty: 4, unit: 'Adet' },
+                                { name: 'Siyah İzolasyon Bandı', brand: 'Muhtelif', sku: '6539751813724', qty: 2, unit: 'Adet' }
+                            ]
+                        }
+                    ];
+                    saveReceipts();
+                }
+            } catch (err) {
+                receipts = [];
+            }
+        }
+
+        function saveCatalog() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.CATALOG, JSON.stringify(catalog));
+            } catch (err) {
+                showToast('Katalog kaydedilemedi.', 'error');
+            }
+            pushWebhookSync('catalog', catalog);
+        }
+
+        function saveReceipts() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.RECEIPTS, JSON.stringify(receipts));
+            } catch (err) {
+                showToast('Fiş kaydedilemedi.', 'error');
+            }
+            pushWebhookSync('receipts', receipts);
+        }
+
+        function getSyncConfig() {
+            try {
+                const cfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.SYNC) || '{}');
+                return {
+                    endpoint: String(cfg.endpoint || '').trim(),
+                    firestorePath: String(cfg.firestorePath || '').trim()
+                };
+            } catch (err) {
+                return { endpoint: '', firestorePath: '' };
+            }
+        }
+
+        function openSyncModal() {
+            const cfg = getSyncConfig();
+            document.getElementById('syncEndpointInput').value = cfg.endpoint;
+            document.getElementById('syncFirestoreInput').value = cfg.firestorePath;
+            const modal = document.getElementById('syncModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSyncModal() {
+            const modal = document.getElementById('syncModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveSyncConfig() {
+            const endpoint = document.getElementById('syncEndpointInput').value.trim();
+            const firestorePath = document.getElementById('syncFirestoreInput').value.trim();
+            localStorage.setItem(STORAGE_KEYS.SYNC, JSON.stringify({ endpoint, firestorePath }));
+            updateSyncStatusLabel();
+            closeSyncModal();
+            showToast('Sync ayarları kaydedildi.', 'info');
+            if (endpoint) {
+                pushWebhookSync('snapshot', { catalog, receipts, firestorePath });
+            }
+        }
+
+        function updateSyncStatusLabel() {
+            const cfg = getSyncConfig();
+            const dot = document.getElementById('syncDot');
+            const label = document.getElementById('syncStatusText');
+            if (cfg.endpoint) {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-inomer-red';
+                label.textContent = 'Webhook Sync Aktif + Yerel Depolama';
+            } else {
+                dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+                label.textContent = 'Yerel Depolama Aktif (Kalıcı)';
+            }
+        }
+
+        async function pushWebhookSync(eventType, data) {
+            const cfg = getSyncConfig();
+            if (!cfg.endpoint) return;
+            try {
+                await fetch(cfg.endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        source: 'inomer-saha-takip',
+                        event: eventType,
+                        firestorePath: cfg.firestorePath || null,
+                        timestamp: new Date().toISOString(),
+                        data
+                    })
+                });
+            } catch (err) {
+                // Ağ hatasında yerel kayıt korunur
+            }
+        }
+
+        function togglePanel(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden');
+        }
+
+        function syncLockAndRoleState() {
+            const dateVal = document.getElementById('inputDate').value.trim();
+            const timeVal = document.getElementById('inputTime').value.trim();
+            const personVal = document.getElementById('inputPerson').value.trim();
+            const isUnlocked = Boolean(dateVal && timeVal && personVal);
+            const isAdmin = isAdminUser(personVal);
+
+            const workspace = document.getElementById('workspaceLock');
+            const lockIcon = document.getElementById('lockIcon');
+            const lockPill = document.getElementById('lockPill');
+            const lockWarning = document.getElementById('lockWarning');
+
+            if (isUnlocked) {
+                workspace.classList.remove('opacity-50', 'pointer-events-none', 'select-none');
+                lockIcon.className = 'fa-solid fa-lock-open text-emerald-600';
+                lockPill.textContent = 'Açık';
+                lockPill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                lockWarning.classList.add('hidden');
+            } else {
+                workspace.classList.add('opacity-50', 'pointer-events-none', 'select-none');
+                lockIcon.className = 'fa-solid fa-lock text-inomer-red';
+                lockPill.textContent = 'Kilitli';
+                lockPill.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-red-100 text-inomer-red';
+                lockWarning.classList.remove('hidden');
+            }
+
+            const roleBadge = document.getElementById('headerRoleBadge');
+            const adminBanner = document.getElementById('adminBanner');
+            const adminPanel = document.getElementById('adminPanel');
+
+            if (isAdmin) {
+                roleBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-inomer-red text-white';
+                roleBadge.innerHTML = '<i class="fa-solid fa-shield-halved"></i><span>Yönetici: Buğra Yıldırım</span>';
+                adminBanner.classList.remove('hidden');
+                adminBanner.classList.add('inline-flex');
+                adminPanel.classList.remove('hidden');
+            } else {
+                roleBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-inomer-black text-white';
+                roleBadge.innerHTML = '<i class="fa-solid fa-user text-gray-300"></i><span>Saha Kullanıcısı</span>';
+                adminBanner.classList.add('hidden');
+                adminBanner.classList.remove('inline-flex');
+                adminPanel.classList.add('hidden');
+                document.getElementById('addMaterialBox').classList.add('hidden');
+                document.getElementById('importBox').classList.add('hidden');
+            }
+
+            document.getElementById('saveShareBtn').disabled = !(isUnlocked && cart.length > 0);
+            renderCatalogList();
+        }
+
+        // Canlı malzeme arama
+        const searchInput = document.getElementById('searchMaterialInput');
+        const searchDropdown = document.getElementById('searchDropdown');
+
+        searchInput.addEventListener('input', () => {
+            const q = normalizeTurkish(searchInput.value);
+            const matches = q
+                ? catalog.filter((item) =>
+                    normalizeTurkish(item.name).includes(q) ||
+                    normalizeTurkish(item.brand).includes(q) ||
+                    normalizeTurkish(item.sku).includes(q)
+                )
+                : catalog;
+
+            if (matches.length === 0) {
+                searchDropdown.classList.add('hidden');
+                return;
+            }
+
+            searchDropdown.innerHTML = matches.slice(0, 25).map((item) => `
+                <button
+                    type="button"
+                    onclick="selectCatalogItem('${item.id}')"
+                    class="w-full text-left p-3 hover:bg-red-50 flex items-center justify-between gap-2 transition"
+                >
+                    <div class="min-w-0">
+                        <div class="text-sm font-bold text-inomer-black truncate">${escapeHTML(item.name)}</div>
+                        <div class="text-[11px] text-gray-500">
+                            ${escapeHTML(item.brand || 'Muhtelif')}${item.sku ? ` • SKU: ${escapeHTML(item.sku)}` : ''}
+                        </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                        <span class="inline-block text-[11px] font-bold bg-inomer-surface px-2 py-0.5 rounded">${escapeHTML(item.unit)}</span>
+                        <div class="text-[10px] font-bold text-emerald-700 mt-0.5">Stok: ${item.stock}</div>
+                    </div>
+                </button>
+            `).join('');
+            searchDropdown.classList.remove('hidden');
+        });
+
+        function selectCatalogItem(id) {
+            const item = catalog.find((m) => m.id === id);
+            if (!item) return;
+            searchInput.value = item.name;
+            document.getElementById('selectedBrand').value = item.brand || '';
+            document.getElementById('selectedSku').value = item.sku || '';
+            const unitSelect = document.getElementById('unitInput');
+            if ([...unitSelect.options].some((opt) => opt.value === item.unit)) {
+                unitSelect.value = item.unit;
+            }
+            searchDropdown.classList.add('hidden');
+            document.getElementById('qtyInput').focus();
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !searchDropdown.contains(e.target)) {
+                searchDropdown.classList.add('hidden');
+            }
+        });
+
+        function addItemToCart() {
+            const name = searchInput.value.trim();
+            const qty = parseFloat(document.getElementById('qtyInput').value);
+            const unit = document.getElementById('unitInput').value;
+            const brand = document.getElementById('selectedBrand').value.trim();
+            const sku = document.getElementById('selectedSku').value.trim();
+
+            if (!name) {
+                showToast('Lütfen bir malzeme seçin veya yazın.', 'error');
+                searchInput.focus();
+                return;
+            }
+            if (!Number.isFinite(qty) || qty <= 0) {
+                showToast('Geçerli bir miktar girin.', 'error');
+                return;
+            }
+
+            cart.push({ name, brand, sku, qty, unit });
+            searchInput.value = '';
+            document.getElementById('selectedBrand').value = '';
+            document.getElementById('selectedSku').value = '';
+            document.getElementById('qtyInput').value = '1';
+            renderCart();
+            syncLockAndRoleState();
+            showToast('Sepete eklendi.', 'info');
+            searchInput.focus();
+        }
+
+        function removeCartItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+            syncLockAndRoleState();
+        }
+
+        function clearCart() {
+            cart = [];
+            renderCart();
+            syncLockAndRoleState();
+        }
+
+        function renderCart() {
+            document.getElementById('cartCount').textContent = cart.length;
+            const container = document.getElementById('cartItems');
+            if (cart.length === 0) {
+                container.innerHTML = '<div class="p-4 text-center text-xs text-gray-400">Henüz sepete malzeme eklenmedi.</div>';
+                return;
+            }
+            container.innerHTML = cart.map((item, idx) => `
+                <div class="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs sm:text-sm font-bold text-inomer-black truncate">
+                            <span class="text-inomer-red font-extrabold mr-1">${item.qty} ${escapeHTML(item.unit)}</span>
+                            <span>— ${escapeHTML(item.name)}</span>
+                        </div>
+                        ${(item.brand || item.sku)
+                            ? `<div class="text-[11px] text-gray-500">${escapeHTML(item.brand || '')}${item.sku ? ` • ${escapeHTML(item.sku)}` : ''}</div>`
+                            : ''}
+                    </div>
+                    <button
+                        type="button"
+                        onclick="removeCartItem(${idx})"
+                        aria-label="Kaldır"
+                        class="w-7 h-7 rounded-lg bg-red-50 text-inomer-red hover:bg-red-100 flex items-center justify-center shrink-0"
+                    >
+                        <i class="fa-solid fa-xmark text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        // Katalog & Yönetici İşlemleri
+        document.getElementById('catalogFilterInput').addEventListener('input', renderCatalogList);
+
+        function renderCatalogList() {
+            const isAdmin = isAdminUser(document.getElementById('inputPerson').value);
+            const q = normalizeTurkish(document.getElementById('catalogFilterInput').value);
+            const filtered = q
+                ? catalog.filter((item) =>
+                    normalizeTurkish(item.name).includes(q) ||
+                    normalizeTurkish(item.brand).includes(q) ||
+                    normalizeTurkish(item.sku).includes(q)
+                )
+                : catalog;
+
+            document.getElementById('catalogCount').textContent = filtered.length;
+            document.getElementById('statCatalog').textContent = catalog.length;
+
+            const container = document.getElementById('catalogRows');
+            if (filtered.length === 0) {
+                container.innerHTML = '<div class="p-6 text-center text-xs text-gray-400">Katalogda eşleşen kayıt bulunamadı.</div>';
+                return;
+            }
+
+            container.innerHTML = filtered.map((item) => `
+                <div class="p-3 hover:bg-inomer-surface flex flex-wrap items-center justify-between gap-2 transition">
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="selectCatalogItem('${item.id}')">
+                        <div class="text-xs sm:text-sm font-bold text-inomer-black truncate">${escapeHTML(item.name)}</div>
+                        <div class="text-[11px] text-gray-500">
+                            ${escapeHTML(item.brand || 'Muhtelif')}${item.sku ? ` • SKU: ${escapeHTML(item.sku)}` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="px-2 py-1 rounded-lg bg-inomer-surface text-inomer-black text-xs font-extrabold border border-inomer-border">
+                            Stok: ${item.stock} ${escapeHTML(item.unit)}
+                        </span>
+                        ${isAdmin ? `
+                            <button type="button" onclick="adjustCatalogStock('${item.id}', 1)" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">+1</button>
+                            <button type="button" onclick="adjustCatalogStock('${item.id}', -1)" class="px-2 py-1 rounded-lg bg-inomer-black hover:bg-gray-800 text-white text-[11px] font-bold">-1</button>
+                            <button type="button" onclick="deleteCatalogMaterial('${item.id}')" aria-label="Sil" class="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 text-inomer-red flex items-center justify-center">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        ` : `
+                            <button type="button" onclick="selectCatalogItem('${item.id}')" class="px-2.5 py-1 rounded-lg bg-inomer-red hover:bg-inomer-redHover text-white text-[11px] font-bold">
+                                Seç
+                            </button>
+                        `}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function adjustCatalogStock(id, delta) {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            const item = catalog.find((m) => m.id === id);
+            if (!item) return;
+            item.stock = Math.max(0, (Number(item.stock) || 0) + delta);
+            saveCatalog();
+            renderCatalogList();
+            showToast(`${item.name}: ${item.stock} ${item.unit}`, 'info');
+        }
+
+        function deleteCatalogMaterial(id) {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            catalog = catalog.filter((m) => m.id !== id);
+            saveCatalog();
+            renderCatalogList();
+            showToast('Malzeme silindi.', 'info');
+        }
+
+        function addCatalogMaterial() {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            const name = document.getElementById('newMatName').value.trim();
+            const brand = document.getElementById('newMatBrand').value.trim() || 'Muhtelif';
+            const sku = document.getElementById('newMatSku').value.trim();
+            const unit = document.getElementById('newMatUnit').value;
+            const stock = parseFloat(document.getElementById('newMatStock').value);
+
+            if (!name) {
+                showToast('Malzeme adı zorunludur.', 'error');
+                return;
+            }
+
+            catalog.unshift({
+                id: `cat-${Date.now()}`,
+                name,
+                brand,
+                sku,
+                unit,
+                stock: Number.isFinite(stock) && stock >= 0 ? stock : 0
+            });
+            saveCatalog();
+            renderCatalogList();
+
+            document.getElementById('newMatName').value = '';
+            document.getElementById('newMatBrand').value = '';
+            document.getElementById('newMatSku').value = '';
+            document.getElementById('newMatStock').value = '1';
+            showToast('Yeni malzeme eklendi.');
+        }
+
+        document.getElementById('importFileInput').addEventListener('change', async (e) => {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+
+            try {
+                let imported = [];
+                if (file.name.toLowerCase().endsWith('.json')) {
+                    const parsed = JSON.parse(await file.text());
+                    if (Array.isArray(parsed)) {
+                        imported = parsed.map((row, idx) => ({
+                            id: `imp-${Date.now()}-${idx}`,
+                            name: String(row.name || row.urun || '').trim(),
+                            brand: String(row.brand || row.marka || 'Muhtelif').trim(),
+                            sku: String(row.sku || row.barkod || '').trim(),
+                            unit: String(row.unit || row.birim || 'Adet').trim(),
+                            stock: Number(row.stock || row.stok || 0) || 0
+                        })).filter((r) => r.name);
+                    }
+                } else {
+                    const buffer = await file.arrayBuffer();
+                    const workbook = XLSX.read(buffer, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+                    imported = rows.map((row, idx) => {
+                        const keys = Object.keys(row);
+                        const pick = (patterns) => {
+                            const key = keys.find((k) => patterns.some((p) => normalizeTurkish(k).includes(p)));
+                            return key ? String(row[key]).trim() : '';
+                        };
+                        const name = pick(['urun adi', 'malzeme adi', 'malzeme', 'name', 'urun']);
+                        return {
+                            id: `imp-${Date.now()}-${idx}`,
+                            name,
+                            brand: pick(['marka', 'brand']) || 'Muhtelif',
+                            sku: pick(['sku', 'barkod', 'kod']),
+                            unit: pick(['birim', 'unit']) || 'Adet',
+                            stock: Number(pick(['stok', 'miktar', 'stock'])) || 0
+                        };
+                    }).filter((r) => r.name);
+                }
+
+                if (imported.length === 0) {
+                    showToast('İçe aktarılacak malzeme bulunamadı.', 'error');
+                } else {
+                    catalog = imported.concat(catalog);
+                    saveCatalog();
+                    renderCatalogList();
+                    showToast(`${imported.length} malzeme yüklendi.`);
+                }
+            } catch (err) {
+                showToast('Dosya okunamadı.', 'error');
+            }
+            e.target.value = '';
+        });
+
+        function exportCatalogJSON() {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            const blob = new Blob([JSON.stringify(catalog, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Inomer_Katalog_${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Katalog JSON indirildi.', 'info');
+        }
+
+        function exportCatalogCSV() {
+            if (!isAdminUser(document.getElementById('inputPerson').value)) return;
+            const ws = XLSX.utils.json_to_sheet(catalog);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Katalog');
+            XLSX.writeFile(wb, `Inomer_Katalog_${getTodayISO()}.csv`, { bookType: 'csv' });
+            showToast('Katalog CSV indirildi.', 'info');
+        }
+
+        // Fiş Kayıt & WhatsApp
+        function formatReceiptWhatsApp(rec) {
+            const lines = rec.items.map((it) => `• ${it.qty} ${it.unit} - ${it.name}`).join('\n');
+            let message = `*İNOMER ENERJİ — SAHA MALZEME FİŞİ*\n`;
+            message += `Fiş No: ${rec.receiptNo}\n`;
+            message += `Tarih: ${formatDateTR(rec.date)} | Saat: ${rec.time}\n`;
+            message += `Ad Soyad: ${rec.person}\n`;
+            if (rec.note) message += `Saha/Not: ${rec.note}\n`;
+            message += `--------------------\n${lines}\n--------------------\n`;
+            message += `Toplam Kalem: ${rec.items.length}`;
+            return message;
+        }
+
+        function saveAndShareReceipt() {
+            const date = document.getElementById('inputDate').value.trim();
+            const time = document.getElementById('inputTime').value.trim();
+            const person = document.getElementById('inputPerson').value.trim();
+            const note = document.getElementById('inputNote').value.trim();
+
+            if (!date || !time || !person || cart.length === 0) {
+                showToast('Zorunlu alanları doldurun ve en az 1 malzeme ekleyin.', 'error');
+                return;
+            }
+
+            const receipt = {
+                id: `rec-${Date.now()}`,
+                receiptNo: `INM-${Date.now().toString().slice(-6)}`,
+                date,
+                time,
+                person,
+                note,
+                whatsappShared: true,
+                items: cart.map((item) => ({ ...item }))
+            };
+
+            receipts.unshift(receipt);
+            saveReceipts();
+
+            activeDayTab = date;
+            renderDayTabs();
+            renderReceiptHistory();
+            renderPersonSuggestions();
+
+            activeWhatsAppText = formatReceiptWhatsApp(receipt);
+            document.getElementById('receiptPreviewText').textContent = activeWhatsAppText;
+            const modal = document.getElementById('receiptModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            window.open(`https://wa.me/?text=${encodeURIComponent(activeWhatsAppText)}`, '_blank', 'noopener');
+            showToast('Fiş kaydedildi ve WhatsApp açıldı.');
+        }
+
+        function shareExistingReceipt(id) {
+            const rec = receipts.find((r) => r.id === id);
+            if (!rec) return;
+            rec.whatsappShared = true;
+            saveReceipts();
+            renderReceiptHistory();
+
+            activeWhatsAppText = formatReceiptWhatsApp(rec);
+            document.getElementById('receiptPreviewText').textContent = activeWhatsAppText;
+            const modal = document.getElementById('receiptModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            window.open(`https://wa.me/?text=${encodeURIComponent(activeWhatsAppText)}`, '_blank', 'noopener');
+        }
+
+        function reopenWhatsAppModal() {
+            if (!activeWhatsAppText) return;
+            window.open(`https://wa.me/?text=${encodeURIComponent(activeWhatsAppText)}`, '_blank', 'noopener');
+        }
+
+        function copyReceiptText() {
+            if (!activeWhatsAppText) return;
+            const area = document.createElement('textarea');
+            area.value = activeWhatsAppText;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            document.body.removeChild(area);
+            showToast('Fiş metni kopyalandı.', 'info');
+        }
+
+        function startNewReceiptFromModal() {
+            const modal = document.getElementById('receiptModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            resetReceiptForm();
+        }
+
+        function resetReceiptForm() {
+            document.getElementById('inputDate').value = getTodayISO();
+            document.getElementById('inputTime').value = getNowHHMM();
+            document.getElementById('inputPerson').value = '';
+            document.getElementById('inputNote').value = '';
+            searchInput.value = '';
+            document.getElementById('selectedBrand').value = '';
+            document.getElementById('selectedSku').value = '';
+            document.getElementById('qtyInput').value = '1';
+            cart = [];
+            renderCart();
+            syncLockAndRoleState();
+        }
+
+        // Gün Sekmeleri & Geçmiş
+        function renderDayTabs() {
+            const dates = new Set([getTodayISO(), getYesterdayISO()]);
+            receipts.forEach((rec) => {
+                if (rec.date) dates.add(rec.date);
+            });
+            const ordered = Array.from(dates).sort((a, b) => b.localeCompare(a));
+            ordered.push('ALL');
+
+            const tabsContainer = document.getElementById('dayTabs');
+            tabsContainer.innerHTML = ordered.map((tab) => {
+                const count = tab === 'ALL' ? receipts.length : receipts.filter((r) => r.date === tab).length;
+                const isActive = activeDayTab === tab;
+                return `
+                    <button
+                        type="button"
+                        onclick="selectDayTab('${tab}')"
+                        class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-1.5 transition ${
+                            isActive
+                                ? 'bg-inomer-red text-white border-inomer-red shadow-sm'
+                                : 'bg-white text-inomer-black border-inomer-border hover:bg-gray-100'
+                        }"
+                    >
+                        <span>${escapeHTML(formatTabLabel(tab))}</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] ${
+                            isActive ? 'bg-white/25 text-white' : 'bg-inomer-surface text-gray-600'
+                        }">${count}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectDayTab(tab) {
+            activeDayTab = tab;
+            renderDayTabs();
+            renderReceiptHistory();
+        }
+
+        document.getElementById('historyFilterInput').addEventListener('input', renderReceiptHistory);
+
+        function renderReceiptHistory() {
+            const q = normalizeTurkish(document.getElementById('historyFilterInput').value);
+            let rows = activeDayTab === 'ALL'
+                ? [...receipts]
+                : receipts.filter((r) => r.date === activeDayTab);
+
+            if (q) {
+                rows = rows.filter((r) => {
+                    const itemsStr = r.items.map((i) => `${i.name} ${i.brand || ''} ${i.sku || ''}`).join(' ');
+                    return normalizeTurkish(`${r.person} ${r.note || ''} ${r.receiptNo || ''} ${itemsStr}`).includes(q);
+                });
+            }
+
+            document.getElementById('statReceipts').textContent = rows.length;
+            const totalItems = rows.reduce((sum, r) => sum + r.items.length, 0);
+            document.getElementById('statItems').textContent = totalItems;
+
+            const container = document.getElementById('receiptHistory');
+            if (rows.length === 0) {
+                container.innerHTML = '<div class="p-10 text-center text-xs sm:text-sm text-gray-400">Bu sekmede kayıtlı fiş bulunmuyor.</div>';
+                return;
+            }
+
+            container.innerHTML = rows.map((rec) => `
+                <div class="p-4 hover:bg-inomer-surface transition space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-bold bg-red-50 text-inomer-red border border-red-200 px-2 py-0.5 rounded-md">
+                                <i class="fa-regular fa-calendar mr-1"></i>${escapeHTML(formatDateTR(rec.date))} • ${escapeHTML(rec.time)}
+                            </span>
+                            <span class="text-xs font-bold bg-inomer-surface text-inomer-black border border-inomer-border px-2 py-0.5 rounded-md">
+                                <i class="fa-solid fa-user mr-1 text-gray-500"></i>${escapeHTML(rec.person)}
+                            </span>
+                            ${rec.receiptNo ? `<span class="text-[10px] font-mono font-bold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded">${escapeHTML(rec.receiptNo)}</span>` : ''}
+                            ${rec.whatsappShared ? `
+                                <span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                                    <i class="fa-brands fa-whatsapp"></i>WhatsApp Paylaşıldı
+                                </span>
+                            ` : ''}
+                        </div>
+                        <button
+                            type="button"
+                            onclick="shareExistingReceipt('${rec.id}')"
+                            class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition"
+                        >
+                            <i class="fa-brands fa-whatsapp"></i>
+                            <span>WhatsApp'ta Paylaş</span>
+                        </button>
+                    </div>
+                    <ul class="bg-white border border-inomer-border rounded-xl p-2.5 space-y-1">
+                        ${rec.items.map((it) => `
+                            <li class="text-xs sm:text-sm font-semibold text-inomer-black">
+                                <span class="text-inomer-red font-extrabold mr-1">${it.qty} ${escapeHTML(it.unit)}</span>
+                                <span>— ${escapeHTML(it.name)}</span>
+                            </li>
+                        `).join('')}
+                    </ul>
+                    ${rec.note ? `<div class="text-xs text-gray-500"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHTML(rec.note)}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function renderPersonSuggestions() {
+            const set = new Set(['Buğra Yıldırım']);
+            receipts.forEach((r) => {
+                if (r.person) set.add(r.person);
+            });
+            document.getElementById('personSuggestions').innerHTML = Array.from(set)
+                .map((name) => `<option value="${escapeHTML(name)}"></option>`)
+                .join('');
+        }
+
+        function exportReceiptsCSV() {
+            const rows = activeDayTab === 'ALL'
+                ? receipts
+                : receipts.filter((r) => r.date === activeDayTab);
+            if (rows.length === 0) {
+                showToast('Dışa aktarılacak fiş bulunamadı.', 'error');
+                return;
+            }
+            const flat = [];
+            rows.forEach((rec) => {
+                rec.items.forEach((it) => {
+                    flat.push({
+                        'Fiş No': rec.receiptNo || '',
+                        'Tarih': formatDateTR(rec.date),
+                        'Saat': rec.time,
+                        'Ad Soyad': rec.person,
+                        'Malzeme': it.name,
+                        'Marka': it.brand || '',
+                        'SKU': it.sku || '',
+                        'Miktar': it.qty,
+                        'Birim': it.unit,
+                        'Not': rec.note || '',
+                        'WhatsApp': rec.whatsappShared ? 'Evet' : 'Hayır'
+                    });
+                });
+            });
+            const ws = XLSX.utils.json_to_sheet(flat);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Fisler');
+            XLSX.writeFile(wb, `Inomer_Fisler_${activeDayTab}.csv`, { bookType: 'csv' });
+            showToast('CSV indirildi.', 'info');
+        }
+
+        ['inputDate', 'inputTime', 'inputPerson'].forEach((id) => {
+            document.getElementById(id).addEventListener('input', syncLockAndRoleState);
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadPersistedData();
+            updateSyncStatusLabel();
+            document.getElementById('inputDate').value = getTodayISO();
+            document.getElementById('inputTime').value = getNowHHMM();
+            renderPersonSuggestions();
+            renderCart();
+            renderDayTabs();
+            renderReceiptHistory();
+            syncLockAndRoleState();
+        });
+    </script>
+</body>
+</html>
