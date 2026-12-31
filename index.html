@@ -1471,13 +1471,38 @@
       if (!isAlreadyOpen) {
         btn.classList.add('active');
         panel.classList.add('active');
+        refreshInomerHistory();
       }
     });
   });
 
-  function renderInomerHistory(data) {
+  function getEndpointUrl() {
+    for (let i = 0; i < localStorage.length; i++) {
+      const raw = localStorage.getItem(localStorage.key(i)) || '';
+      if (!raw.includes('script.google.com')) continue;
+      if (raw.trim().startsWith('{')) {
+        try {
+          const obj = JSON.parse(raw);
+          const ep = obj.endpoint || obj.url || obj.webhookUrl || '';
+          if (ep.includes('script.google.com')) return ep.trim();
+        } catch (_) {}
+      }
+      const m = raw.match(/https:\/\/script\.google\.com\/macros\/s\/[^"'\s]+/);
+      if (m) return m[0];
+    }
+    return '';
+  }
+
+  function renderInomerHistory(data, errorMsg) {
     const byDateEl = document.getElementById('dateSummaryList');
     const receiptsEl = document.getElementById('allReceiptsList');
+    if (errorMsg) {
+      const errHtml = `<div style="color:#ff6b6b;padding:6px;">${errorMsg}</div>`;
+      byDateEl.innerHTML = errHtml;
+      receiptsEl.innerHTML = errHtml;
+      return;
+    }
+
     const byDate = Array.isArray(data.byDate) ? data.byDate : [];
     const receipts = Array.isArray(data.receipts) ? data.receipts : [];
 
@@ -1493,7 +1518,7 @@
             </ul>
           </details>
         `).join('')
-      : '<div style="color:#888;padding:6px;">Henüz tarih kaydı yok.</div>';
+      : '<div style="color:#aaa;padding:6px;">Henüz tarih kaydı yok.</div>';
 
     receiptsEl.innerHTML = receipts.length
       ? receipts.map(r => `
@@ -1502,48 +1527,31 @@
               <span>${r.date || '-'} ${r.time || ''}</span>
               <small>${r.person || '-'}</small>
             </summary>
-            <div class="inomer-pre">${(r.itemsText || '').replace(/</g, '&lt;')}</div>
+            <div class="inomer-pre">${String(r.itemsText || '').replace(/</g, '&lt;')}</div>
           </details>
         `).join('')
-      : '<div style="color:#888;padding:6px;">Henüz fiş kaydı yok.</div>';
+      : '<div style="color:#aaa;padding:6px;">Henüz fiş kaydı yok.</div>';
   }
 
   async function refreshInomerHistory() {
-    const url = localStorage.getItem('inomer_sync_url') || '';
-    if (!url) return;
+    const url = getEndpointUrl();
+    if (!url) {
+      renderInomerHistory({}, 'Sync URL bulunamadı.');
+      return;
+    }
     try {
-      const res = await fetch(`${url}?t=${Date.now()}`);
+      const res = await fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       renderInomerHistory(data);
-    } catch (e) {}
+    } catch (err) {
+      renderInomerHistory({}, `Veri çekilemedi: ${err.message || err}`);
+    }
   }
 
   refreshInomerHistory();
   setInterval(refreshInomerHistory, 15000);
 </script>
-  <style>
-  .inomer-history-wrap { max-width: 900px; margin: 16px auto; padding: 0 12px; font-family: system-ui, sans-serif; color: #f5f5f5; }
-  .inomer-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
-  .inomer-tab-btn { flex: 1; padding: 10px; border: 1px solid #333; background: #1e1e1e; color: #ddd; border-radius: 8px; cursor: pointer; font-weight: 600; }
-  .inomer-tab-btn.active { background: #FF1E1E; border-color: #FF1E1E; color: #fff; }
-  .inomer-panel { display: none; background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 10px; padding: 10px; }
-  .inomer-panel.active { display: block; }
-  .inomer-acc { border: 1px solid #2f2f2f; border-radius: 8px; margin-bottom: 8px; background: #222; overflow: hidden; }
-  .inomer-acc summary { padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; list-style: none; }
-  .inomer-acc summary small { color: #aaa; font-weight: 400; }
-  .inomer-acc ul { margin: 0; padding: 0 12px 10px; list-style: none; }
-  .inomer-acc li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #303030; font-size: 14px; }
-  .inomer-pre { margin: 0; padding: 0 12px 10px; white-space: pre-wrap; font-size: 13px; color: #ddd; border-top: 1px solid #303030; padding-top: 8px; }
-</style>
-
-<div class="inomer-history-wrap">
-  <div class="inomer-tabs">
-    <button type="button" class="inomer-tab-btn" data-target="panel-by-date">Tarih Listesi</button>
-    <button type="button" class="inomer-tab-btn" data-target="panel-receipts">Geçmiş Fişler</button>
-  </div>
-  <div id="panel-by-date" class="inomer-panel"><div id="dateSummaryList">Yükleniyor...</div></div>
-  <div id="panel-receipts" class="inomer-panel"><div id="allReceiptsList">Yükleniyor...</div></div>
-</div>
 
 <script>
   document.querySelectorAll('.inomer-tab-btn').forEach(btn => {
