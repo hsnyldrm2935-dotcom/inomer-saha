@@ -1436,5 +1436,175 @@
             syncLockAndRoleState();
         });
     </script>
+<style>
+  .inomer-history-wrap { max-width: 900px; margin: 16px auto; padding: 0 12px; font-family: system-ui, sans-serif; color: #f5f5f5; }
+  .inomer-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  .inomer-tab-btn { flex: 1; padding: 10px; border: 1px solid #333; background: #1e1e1e; color: #ddd; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .inomer-tab-btn.active { background: #FF1E1E; border-color: #FF1E1E; color: #fff; }
+  .inomer-panel { display: none; background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 10px; padding: 10px; }
+  .inomer-panel.active { display: block; }
+  .inomer-acc { border: 1px solid #2f2f2f; border-radius: 8px; margin-bottom: 8px; background: #222; overflow: hidden; }
+  .inomer-acc summary { padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; list-style: none; }
+  .inomer-acc summary small { color: #aaa; font-weight: 400; }
+  .inomer-acc ul { margin: 0; padding: 0 12px 10px; list-style: none; }
+  .inomer-acc li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #303030; font-size: 14px; }
+  .inomer-pre { margin: 0; padding: 0 12px 10px; white-space: pre-wrap; font-size: 13px; color: #ddd; border-top: 1px solid #303030; padding-top: 8px; }
+</style>
+
+<div class="inomer-history-wrap">
+  <div class="inomer-tabs">
+    <button type="button" class="inomer-tab-btn" data-target="panel-by-date">Tarih Listesi</button>
+    <button type="button" class="inomer-tab-btn" data-target="panel-receipts">Geçmiş Fişler</button>
+  </div>
+  <div id="panel-by-date" class="inomer-panel"><div id="dateSummaryList">Yükleniyor...</div></div>
+  <div id="panel-receipts" class="inomer-panel"><div id="allReceiptsList">Yükleniyor...</div></div>
+</div>
+
+<script>
+  document.querySelectorAll('.inomer-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-target');
+      const panel = document.getElementById(target);
+      const isAlreadyOpen = panel.classList.contains('active');
+      document.querySelectorAll('.inomer-tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.inomer-panel').forEach(p => p.classList.remove('active'));
+      if (!isAlreadyOpen) {
+        btn.classList.add('active');
+        panel.classList.add('active');
+      }
+    });
+  });
+
+  function renderInomerHistory(data) {
+    const byDateEl = document.getElementById('dateSummaryList');
+    const receiptsEl = document.getElementById('allReceiptsList');
+    const byDate = Array.isArray(data.byDate) ? data.byDate : [];
+    const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+
+    byDateEl.innerHTML = byDate.length
+      ? byDate.map(day => `
+          <details class="inomer-acc">
+            <summary>
+              <span>${day.date}</span>
+              <small>${day.receiptCount} fiş · ${(day.people || []).join(', ') || '-'}</small>
+            </summary>
+            <ul>
+              ${(day.items || []).map(it => `<li><span>${it.name}</span><strong>${it.qty}${it.unit ? ' ' + it.unit : ''}</strong></li>`).join('')}
+            </ul>
+          </details>
+        `).join('')
+      : '<div style="color:#888;padding:6px;">Henüz tarih kaydı yok.</div>';
+
+    receiptsEl.innerHTML = receipts.length
+      ? receipts.map(r => `
+          <details class="inomer-acc">
+            <summary>
+              <span>${r.date || '-'} ${r.time || ''}</span>
+              <small>${r.person || '-'}</small>
+            </summary>
+            <div class="inomer-pre">${(r.itemsText || '').replace(/</g, '&lt;')}</div>
+          </details>
+        `).join('')
+      : '<div style="color:#888;padding:6px;">Henüz fiş kaydı yok.</div>';
+  }
+
+  async function refreshInomerHistory() {
+    const url = localStorage.getItem('inomer_sync_url') || '';
+    if (!url) return;
+    try {
+      const res = await fetch(`${url}?t=${Date.now()}`);
+      const data = await res.json();
+      renderInomerHistory(data);
+    } catch (e) {}
+  }
+
+  refreshInomerHistory();
+  setInterval(refreshInomerHistory, 15000);
+</script>
+  <style>
+  .inomer-history-wrap { max-width: 900px; margin: 16px auto; padding: 0 12px; font-family: system-ui, sans-serif; color: #f5f5f5; }
+  .inomer-tabs { display: flex; gap: 8px; margin-bottom: 10px; }
+  .inomer-tab-btn { flex: 1; padding: 10px; border: 1px solid #333; background: #1e1e1e; color: #ddd; border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .inomer-tab-btn.active { background: #FF1E1E; border-color: #FF1E1E; color: #fff; }
+  .inomer-panel { display: none; background: #1a1a1a; border: 1px solid #2e2e2e; border-radius: 10px; padding: 10px; }
+  .inomer-panel.active { display: block; }
+  .inomer-acc { border: 1px solid #2f2f2f; border-radius: 8px; margin-bottom: 8px; background: #222; overflow: hidden; }
+  .inomer-acc summary { padding: 10px 12px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-weight: 600; list-style: none; }
+  .inomer-acc summary small { color: #aaa; font-weight: 400; }
+  .inomer-acc ul { margin: 0; padding: 0 12px 10px; list-style: none; }
+  .inomer-acc li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #303030; font-size: 14px; }
+  .inomer-pre { margin: 0; padding: 0 12px 10px; white-space: pre-wrap; font-size: 13px; color: #ddd; border-top: 1px solid #303030; padding-top: 8px; }
+</style>
+
+<div class="inomer-history-wrap">
+  <div class="inomer-tabs">
+    <button type="button" class="inomer-tab-btn" data-target="panel-by-date">Tarih Listesi</button>
+    <button type="button" class="inomer-tab-btn" data-target="panel-receipts">Geçmiş Fişler</button>
+  </div>
+  <div id="panel-by-date" class="inomer-panel"><div id="dateSummaryList">Yükleniyor...</div></div>
+  <div id="panel-receipts" class="inomer-panel"><div id="allReceiptsList">Yükleniyor...</div></div>
+</div>
+
+<script>
+  document.querySelectorAll('.inomer-tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-target');
+      const panel = document.getElementById(target);
+      const isAlreadyOpen = panel.classList.contains('active');
+      document.querySelectorAll('.inomer-tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.inomer-panel').forEach(p => p.classList.remove('active'));
+      if (!isAlreadyOpen) {
+        btn.classList.add('active');
+        panel.classList.add('active');
+      }
+    });
+  });
+
+  function renderInomerHistory(data) {
+    const byDateEl = document.getElementById('dateSummaryList');
+    const receiptsEl = document.getElementById('allReceiptsList');
+    const byDate = Array.isArray(data.byDate) ? data.byDate : [];
+    const receipts = Array.isArray(data.receipts) ? data.receipts : [];
+
+    byDateEl.innerHTML = byDate.length
+      ? byDate.map(day => `
+          <details class="inomer-acc">
+            <summary>
+              <span>${day.date}</span>
+              <small>${day.receiptCount} fiş · ${(day.people || []).join(', ') || '-'}</small>
+            </summary>
+            <ul>
+              ${(day.items || []).map(it => `<li><span>${it.name}</span><strong>${it.qty}${it.unit ? ' ' + it.unit : ''}</strong></li>`).join('')}
+            </ul>
+          </details>
+        `).join('')
+      : '<div style="color:#888;padding:6px;">Henüz tarih kaydı yok.</div>';
+
+    receiptsEl.innerHTML = receipts.length
+      ? receipts.map(r => `
+          <details class="inomer-acc">
+            <summary>
+              <span>${r.date || '-'} ${r.time || ''}</span>
+              <small>${r.person || '-'}</small>
+            </summary>
+            <div class="inomer-pre">${(r.itemsText || '').replace(/</g, '&lt;')}</div>
+          </details>
+        `).join('')
+      : '<div style="color:#888;padding:6px;">Henüz fiş kaydı yok.</div>';
+  }
+
+  async function refreshInomerHistory() {
+    const url = localStorage.getItem('inomer_sync_url') || '';
+    if (!url) return;
+    try {
+      const res = await fetch(`${url}?t=${Date.now()}`);
+      const data = await res.json();
+      renderInomerHistory(data);
+    } catch (e) {}
+  }
+
+  refreshInomerHistory();
+  setInterval(refreshInomerHistory, 15000);
+</script>  
 </body>
 </html>
